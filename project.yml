@@ -1,0 +1,70 @@
+name: PhilonetReadingTimer
+
+options:
+  bundleIdPrefix: com.philonet
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: 5.0
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: ""
+    ENABLE_PREVIEWS: YES
+
+targets:
+  PhilonetReadingTimer:
+    type: application
+    platform: iOS
+    sources:
+      - path: PhilonetReadingTimer
+      - path: PhilonetShared
+    info:
+      properties:
+        CFBundleDisplayName: Philonet
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+    entitlements:
+      path: PhilonetReadingTimer/PhilonetReadingTimer.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.philonet.readingtimer
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.philonet.readingtimer
+        TARGETED_DEVICE_FAMILY: "1,2"
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: NO
+    dependencies:
+      - target: PhilonetShareExtension
+        embed: true
+
+  PhilonetShareExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: PhilonetShareExtension
+      - path: PhilonetShared
+    info:
+      path: PhilonetShareExtension/Info.plist
+    entitlements:
+      path: PhilonetShareExtension/PhilonetShareExtension.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.philonet.readingtimer
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.philonet.readingtimer.share
+        PRODUCT_NAME: PhilonetShareExtension
+        SKIP_INSTALL: YES
+
+schemes:
+  PhilonetReadingTimer:
+    build:
+      targets:
+        PhilonetReadingTimer: all
+    run:
+      config: Debug

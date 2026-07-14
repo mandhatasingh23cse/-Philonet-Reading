@@ -1,0 +1,82 @@
+name: Build for Appetize
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build-simulator:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project from project.yml
+        run: xcodegen generate
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_15.4.app
+
+      - name: Build PhilonetReadingTimer for iOS Simulator
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project PhilonetReadingTimer.xcodeproj \
+            -scheme PhilonetReadingTimer \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -configuration Debug \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            ONLY_ACTIVE_ARCH=NO \
+            | xcpretty || xcodebuild build \
+            -project PhilonetReadingTimer.xcodeproj \
+            -scheme PhilonetReadingTimer \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -configuration Debug \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            ONLY_ACTIVE_ARCH=NO
+
+      - name: Locate and zip the .app for Appetize
+        run: |
+          APP_PATH="build/Build/Products/Debug-iphonesimulator/PhilonetReadingTimer.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "Build product not found at $APP_PATH"
+            find build/Build/Products -maxdepth 2
+            exit 1
+          fi
+          cd "$(dirname "$APP_PATH")"
+          zip -rq "$GITHUB_WORKSPACE/PhilonetReadingTimer.app.zip" "$(basename "$APP_PATH")"
+
+      # Always produced, downloadable from the Actions run summary even
+      # with no Appetize account/token — drag this zip onto appetize.io
+      # manually if you'd rather not set up the API secret below.
+      - name: Upload build as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: philonet-simulator-build
+          path: PhilonetReadingTimer.app.zip
+          retention-days: 14
+
+      # Optional: auto-publish to Appetize and print the public URL in the
+      # job log. Only runs if you've added an APPETIZE_API_TOKEN repo
+      # secret (Settings → Secrets and variables → Actions). Get a token
+      # from your Appetize.io account under "API".
+      - name: Upload to Appetize.io
+        if: ${{ env.APPETIZE_API_TOKEN != '' }}
+        env:
+          APPETIZE_API_TOKEN: ${{ secrets.APPETIZE_API_TOKEN }}
+        run: |
+          RESPONSE=$(curl -sS -X POST https://api.appetize.io/v1/apps \
+            -u "${APPETIZE_API_TOKEN}:" \
+            -F "file=@PhilonetReadingTimer.app.zip" \
+            -F "platform=ios")
+          echo "$RESPONSE"
+          echo "$RESPONSE" | grep -o '"publicURL":"[^"]*"' || true
